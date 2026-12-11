@@ -19,10 +19,18 @@ export class JoplinRepository {
   constructor(private readonly data: DataApi) {}
 
   async listExportNotes(): Promise<ExportNote[]> {
-    const foldersResponse = await this.data.get(['folders'], { fields: ['id', 'title'] });
-    const folders = new Map<string, string>(
-      (foldersResponse.items ?? []).map((folder: { id: string; title: string }) => [folder.id, folder.title]),
-    );
+    const folders = new Map<string, string>();
+    for (let page = 1; ; page += 1) {
+      const response = await this.data.get(['folders'], {
+        page,
+        limit: 100,
+        fields: ['id', 'title'],
+      });
+      for (const folder of response.items ?? []) {
+        folders.set(folder.id, folder.title);
+      }
+      if (!response.has_more) break;
+    }
 
     const rows: NoteRow[] = [];
     let page = 1;

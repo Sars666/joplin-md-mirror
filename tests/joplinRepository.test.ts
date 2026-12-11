@@ -1,6 +1,42 @@
 import { JoplinRepository } from '../src/export/joplinRepository';
 
 describe('JoplinRepository', () => {
+  it('resolves notebooks across all folder pages and preserves the missing-folder fallback', async () => {
+    const folders = Array.from({ length: 205 }, (_, index) => ({
+      id: `folder-${index + 1}`,
+      title: `Notebook ${index + 1}`,
+    }));
+    const parentIds = ['folder-1', 'folder-100', 'folder-101', 'folder-205', 'missing'];
+    const data = {
+      get: jest.fn(async (path: string[], query?: Record<string, unknown>) => {
+        if (path[0] === 'folders') {
+          const page = Number(query?.page ?? 1);
+          return { items: folders.slice((page - 1) * 100, page * 100), has_more: page < 3 };
+        }
+        if (path[0] === 'notes' && path.length === 1) {
+          return {
+            items: parentIds.map((parent_id, index) => ({
+              id: `note-${index}`, title: 'Note', body: '', parent_id,
+              user_created_time: 1, user_updated_time: 1, is_todo: 0, todo_completed: 0,
+            })),
+            has_more: false,
+          };
+        }
+        if (path[0] === 'notes' && path[2] === 'tags') return { items: [], has_more: false };
+        throw new Error(`Unexpected path: ${JSON.stringify(path)}`);
+      }),
+    };
+
+    const notes = await new JoplinRepository(data).listExportNotes();
+
+    expect(notes.map((note) => note.notebook)).toEqual([
+      'Notebook 1', 'Notebook 100', 'Notebook 101', 'Notebook 205', 'Unknown',
+    ]);
+    expect(data.get.mock.calls.filter(([path]) => path[0] === 'folders').map(([, query]) => query)).toEqual(
+      [1, 2, 3].map((page) => ({ page, limit: 100, fields: ['id', 'title'] })),
+    );
+  });
+
   it('maps note rows, folder titles, and tags into ExportNote records', async () => {
     const data = {
       get: jest.fn(async (path: string[], query?: Record<string, unknown>) => {
