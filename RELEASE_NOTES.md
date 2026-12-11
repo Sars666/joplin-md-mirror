@@ -1,5 +1,14 @@
 # Release Notes
 
+## 0.2.2
+
+Fixes notebook names showing as `Unknown` when there are more than 100 notebooks (#5).
+
+- Fetch every page of notebooks before resolving exported note metadata
+- Cover folder page boundaries and missing notebooks with regression tests
+- After upgrading, run Incremental Sync to repair previously exported notebook names
+
+
 ## 0.2.1
 
 Fixes invalid YAML front matter when a note has no tags and strengthens export regression coverage.
