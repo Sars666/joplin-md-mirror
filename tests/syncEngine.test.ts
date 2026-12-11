@@ -6,6 +6,27 @@ import { fullSync, incrementalSync } from '../src/export/syncEngine';
 import { loadDeletions, loadManifest } from '../src/export/stateStore';
 
 describe('syncEngine', () => {
+  it('repairs an Unknown notebook during incremental sync without a note timestamp change', async () => {
+    const baseDir = await mkdtemp(path.join(os.tmpdir(), 'joplin-md-mirror-'));
+    const note = {
+      id: 'note-folder-repair', title: 'Note', body: 'Body', notebook: 'Unknown', tags: [],
+      createdAt: '2026-04-03T05:58:09.000Z', updatedAt: '2026-04-03T05:58:09.000Z',
+      isTodo: false, todoCompleted: false,
+    };
+    try {
+      await fullSync({ listExportNotes: async () => [note] }, baseDir);
+      const summary = await incrementalSync({
+        listExportNotes: async () => [{ ...note, notebook: 'Notebook 205' }],
+      }, baseDir);
+      const markdown = await fs.readFile(path.join(baseDir, 'notes', `${note.id}.md`), 'utf8');
+
+      expect(summary).toEqual({ created: 0, updated: 1, deleted: 0, skipped: 0, errors: [] });
+      expect(markdown).toContain('notebook: "Notebook 205"');
+    } finally {
+      await fs.rm(baseDir, { recursive: true, force: true });
+    }
+  });
+
   it('writes mirrored markdown files and manifest entries', async () => {
     const baseDir = await mkdtemp(path.join(os.tmpdir(), 'joplin-md-mirror-'));
     const repository = {
